@@ -1,1 +1,2 @@
+# UI Design References
 The FRP user interface is designed with simplicity and usability in mind. We use a clean, responsive layout to ensure the app is user-friendly across devices. You can find UI mockups, design elements, and user flow diagrams here.

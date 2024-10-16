@@ -8,13 +8,13 @@ FRP offers features such as family member management, calendar and task organiza
 
 ## Key Sections of This Wiki
 
-* [Software Design Documentation](https://github.com/dvdmchl/frp/wiki/_new#software-design-documentation): Explore the architectural principles, back-end and front-end technologies, and module structure used in FRP.
+* [Software Design Documentation](https://github.com/dvdmchl/frp/wiki/Software-Design-Documentation): Explore the architectural principles, back-end and front-end technologies, and module structure used in FRP.
 
-* [UI Design References](https://github.com/dvdmchl/frp/wiki/_new#ui-design-references): Access design mockups and references for the user interface, including guidelines for extending the UI.
+* [UI Design References](https://github.com/dvdmchl/frp/wiki/UI-Design-References): Access design mockups and references for the user interface, including guidelines for extending the UI.
 
-* [Data Model](https://github.com/dvdmchl/frp/wiki/_new#data-model): View the current data model, including entity relationships, database schema, and an overview of key entities in FRP.
+* [Data Model](https://github.com/dvdmchl/frp/wiki/Data-Model): View the current data model, including entity relationships, database schema, and an overview of key entities in FRP.
 
-* [User Manual](https://github.com/dvdmchl/frp/wiki/_new#user-manual): Step-by-step instructions for end-users on how to navigate and utilize FRP’s core features.
+* [User Manual](https://github.com/dvdmchl/frp/wiki/User-Manual): Step-by-step instructions for end-users on how to navigate and utilize FRP’s core features.
 
-* [Administrator Manual](https://github.com/dvdmchl/frp/wiki/_new#administrator-manual): A guide for system administrators on managing user accounts, configuring system settings, and overseeing data integrity.
+* [Administrator Manual](https://github.com/dvdmchl/frp/wiki/Administrator-Manual): A guide for system administrators on managing user accounts, configuring system settings, and overseeing data integrity.
 
