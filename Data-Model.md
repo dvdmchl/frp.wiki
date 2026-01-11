@@ -122,19 +122,86 @@ Junction table for many-to-many relationship between users and groups.
 ---
 
 ### Module-Specific Entities
+Every module has its prefix that all its entities use.
 
 #### Accounting Module
+Prefix: `acc_`
+
+##### AccCurrencyEntity (`acc_currency`)
+Represents currencies used in the system.
+
+**Table:** `${schema}.acc_currency`
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `code` | String | ISO 4217 code | Unique, `@Size(min=3, max=3)` |
+| `name` | String | Currency name | |
+| `scale` | Integer | Decimal places | `@Min(0)` |
+| `is_base` | Boolean | Base currency flag | |
+
+##### AccAccountEntity (`acc_account`)
+Represents financial accounts (e.g., Cash, Bank, Expense).
+
+**Table:** `${schema}.acc_account`
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `name` | String | Account name | Unique, Not Empty |
+| `description` | String | Description | |
+| `currency_id` | Long | FK to AccCurrency | Not Null |
+| `is_liquid` | Boolean | Liquidity flag | |
+| `account_type` | Enum | ASSET, LIABILITY, etc. | Not Null |
+
+##### AccTransactionEntity (`acc_transaction`)
+Represents a financial transaction grouping multiple journal entries.
+
+**Table:** `${schema}.acc_transaction`
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `reference` | String | External ref | |
+| `description` | String | Description | |
+| `fx_rate` | BigDecimal | Exchange rate | |
+
+**Relationships:**
+- One-to-Many with `AccJournalEntity` (Cascade ALL)
+
+**Constraints:**
+- `@BalancedTransaction`: Sum of credits must equal sum of debits in associated journals.
+- Journals list must not be empty (`@NotEmpty`).
 
 ##### AccJournalEntity (`acc_journal`)
-Represents accounting journal entries in tenant-specific schemas.
+Represents a single line entry in a transaction.
 
-**Table:** `${schema}.acc_journal` (where ${schema} is the tenant's schema)
+**Table:** `${schema}.acc_journal`
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `date` | LocalDate | Entry date | Not Null |
+| `account_id` | Long | FK to AccAccount | Not Null |
+| `transaction_id` | Long | FK to AccTransaction | Not Null |
+| `credit` | BigDecimal | Credit amount | `@Min(0)` |
+| `debit` | BigDecimal | Debit amount | `@Min(0)` |
+
+**Constraints:**
+- `@ValidJournalEntry`: Must have either positive Credit OR positive Debit, but not both (XOR).
+
+##### AccNodeEntity (`acc_node`)
+Represents a hierarchical structure for accounts (e.g., for reporting).
+
+**Table:** `${schema}.acc_node`
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | Long | Primary key (auto-generated) |
-
-**Implements:** `AuditableEntity`
+| `id` | Long | Primary key |
+| `parent_id` | Long | FK to parent AccNode |
+| `account_id` | Long | FK to AccAccount |
+| `is_placeholder` | Boolean | Grouping node flag |
+| `order_index` | Integer | Sorting order |
 
 *Note: Additional accounting entities may be added as the module develops.*
 

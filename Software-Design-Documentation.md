@@ -47,6 +47,13 @@ Key Modules:
 * Business Logic Services: Each module (e.g., Family Management, Tasks) has its own service to encapsulate business logic.
 * RESTful API: The back-end exposes RESTful endpoints to be consumed by the front-end.
 
+**Schema Management Strategy:**
+
+To maintain modularity while handling multi-tenant schema operations (creation, copying, deletion), the system uses a decoupled approach:
+
+*   **TablePriorityProvider**: An interface allowing individual modules (like Accounting) to define the order in which their tables should be copied during schema duplication. This prevents the core `SchemaService` from having hardcoded dependencies on module-specific tables.
+*   **TenantMigrationRunner**: Ensures that all tenant schemas are migrated to the latest version upon application startup, handling failures gracefully to prevent one tenant's issue from blocking the whole system.
+
 **Key Technologies:**
 
 * Spring Boot: Provides the core framework for building back-end services.
