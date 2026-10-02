@@ -121,6 +121,33 @@ Junction table for many-to-many relationship between users and groups.
 
 ---
 
+#### AuditLog (`frp_audit_log`)
+Global, append-only audit log of critical system actions.
+
+**Table:** `frp_public.frp_audit_log`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | Long | Primary key |
+| `created_at` | Instant | When the action happened |
+| `user_id` | Long | Acting user (no FK, the log outlives users; empty for anonymous actions) |
+| `user_email` | String | Acting user's email at the time of the action (attempted email for failed logins) |
+| `action` | Enum | `AuditAction`: `LOGIN`, `LOGIN_FAILED`, `LOGOUT`, `USER_REGISTERED`, `USER_INFO_CHANGED`, `PASSWORD_CHANGED`, `USER_ACTIVATED`, `USER_DEACTIVATED`, `ADMIN_GRANTED`, `ADMIN_REVOKED`, `USER_GROUPS_CHANGED`, `SCHEMA_CREATED`, `SCHEMA_COPIED`, `SCHEMA_DROPPED` |
+| `resource` | String | Affected resource, e.g. `user:42`, `schema:family` |
+| `details` | String | Additional details, e.g. `source=family` for a copied schema |
+
+**Recording:** `UserService` publishes `AuditEvent`s; schema actions come from the `TenantSchemaCreatedEvent`,
+`TenantSchemaCopiedEvent` and `TenantSchemaDroppedEvent` of spring-pg-multitenancy. `AuditLogListener` stores them
+after the publishing transaction commits (rolled back actions are not logged) in a separate transaction; a failure to
+write the log does not break the audited action.
+
+**API:** `GET /api/admin/audit-log` (admin only), newest first, filters `action`, `userId`, `from`, `to`
+(ISO-8601 instants, `to` exclusive), paging `page` (from 0) and `size` (default 50, max 200).
+
+**Does not extend** `AuditableEntity` (records are never updated).
+
+---
+
 ### Module-Specific Entities
 Every module has its prefix that all its entities use.
 
@@ -272,6 +299,7 @@ Contains global entities accessible across the application:
 - User authentication and management
 - Schema/tenant definitions
 - Groups and access control
+- Global audit log
 - Cross-tenant references
 
 ### Tenant Schemas (`frp_template`, custom schemas)
