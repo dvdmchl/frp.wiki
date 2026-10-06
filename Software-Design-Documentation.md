@@ -74,6 +74,15 @@ External sources of accounting data (BudgetBakers Wallet first, banks later) plu
 *   **One sync per connection**: The sync holds a PostgreSQL advisory lock per schema and connection for its whole duration; a second sync of the same connection fails immediately. An advisory lock is used instead of a row lock so the page transactions can still write the progress into the connection row.
 *   Deleting a connection deletes its staged records.
 
+**Mapping of External Accounts and Categories:**
+
+Before a staged record can be posted, its external account and category have to be mapped to accounting accounts (`ExternalMappingService`, `RecordMappingService`):
+
+*   **Mappings**: Per-tenant table `acc_external_mapping`, one row per `(connection_id, kind, external_id)` with the external name, the currency of an external account, the target `acc_account` and an `ignored` flag. Kind `ACCOUNT` maps to an `ASSET` or `LIABILITY` account (cash, current, saving, credit card, loan), kind `CATEGORY` to an `EXPENSE` or `REVENUE` account; the amount sign decides the direction of the posting. A target must not be a placeholder. Refreshing from the source adds new accounts and categories unmapped and updates names of known ones without losing their mapping.
+*   **Fallback accounts**: A connection can have an `EXPENSE` account for outgoing and a `REVENUE` account for incoming records whose category is not mapped (e.g. "Uncategorized expense" / "Uncategorized income").
+*   **Create missing accounts**: Creates an account under a chosen tree node for every unmapped, not ignored external account (liquid `ASSET` in the source currency) or category (`REVENUE` when its staged records add up to income, otherwise `EXPENSE`, in the base currency) and maps it. A name already used gets a numeric suffix (`Cash (2)`), because `acc_account.name` is unique. A source currency missing in `acc_currency` fails the action.
+*   **Resolving records**: `NEW` and `ERROR` records are resolved before posting. Records of an ignored account or category become `SKIPPED` (and return to `NEW` when the flag is cleared); a record in a currency missing in `acc_currency` becomes `ERROR` until the currency is added; a record whose external account is unmapped, or whose category is unmapped without a fallback, stays `NEW` and is not posted. A transfer between own accounts needs no category. The mapped records are handed to posting with their account and counter account.
+
 **Key Technologies:**
 
 * Spring Boot: Provides the core framework for building back-end services.
