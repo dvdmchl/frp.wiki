@@ -64,6 +64,16 @@ External sources of accounting data (BudgetBakers Wallet first, banks later) plu
 *   **ConnectorRegistry**: Collects the connectors by type; a duplicate type fails the application start and an unknown type fails fast.
 *   Connectors are read-only towards the source and only fetch and translate data; persistence is done by the import pipeline. An ArchUnit rule forbids connectors to depend on repositories.
 
+**Import Staging:**
+
+`ImportService.sync(connectionId)` fetches the records of a connection into the per-tenant staging table `acc_import_record` before anything is posted, so every sync is idempotent and can be re-run safely:
+
+*   **Idempotent upsert**: One row per `(connection_id, external_id)` with the normalized record fields, the raw payload (JSONB) and a SHA-256 `payload_hash` of the content. Unchanged records only get a new `last_seen_at` (status and version stay); new and changed records become `NEW` (records deleted in the source `DELETED`), so posting picks them up again. Statuses: `NEW`, `POSTED`, `SKIPPED`, `ERROR`, `CONFLICT`, `DELETED`.
+*   **Window and resume**: A sync fetches record dates from `frp.connector.sync-window-days` (default 90) days ago until today. Each page is committed in its own transaction together with the run (start, window, connector cursor) in `acc_connection.sync_state`; a sync that fails between pages resumes with the next page of the same run instead of starting over.
+*   **Deletions**: Sources such as Wallet do not report deletions, so after the last page every record of the window that the run did not fetch is marked `DELETED`. A record that reappears goes back to `NEW`.
+*   **One sync per connection**: The sync holds a PostgreSQL advisory lock per schema and connection for its whole duration; a second sync of the same connection fails immediately. An advisory lock is used instead of a row lock so the page transactions can still write the progress into the connection row.
+*   Deleting a connection deletes its staged records.
+
 **Key Technologies:**
 
 * Spring Boot: Provides the core framework for building back-end services.
