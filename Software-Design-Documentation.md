@@ -54,6 +54,16 @@ To maintain modularity while handling multi-tenant schema operations (creation, 
 *   **TablePriorityProvider**: An interface allowing individual modules (like Accounting) to define the order in which their tables should be copied during schema duplication. This prevents the core `SchemaService` from having hardcoded dependencies on module-specific tables.
 *   **TenantMigrationRunner**: Ensures that all tenant schemas are migrated to the latest version upon application startup, handling failures gracefully to prevent one tenant's issue from blocking the whole system.
 
+**Accounting Import Connectors:**
+
+External sources of accounting data (BudgetBakers Wallet first, banks later) plug into the Accounting module through a generic connector SPI in `module/accounting/connector`, so a new source needs no change in the import pipeline:
+
+*   **AccountingConnector**: A Spring bean per source with a stable `type()` code (e.g. `WALLET`). It declares the `credentialFields()` a connection needs, can `testConnection`, and fetches accounts, categories and pages of records (`fetchRecords(window, cursor)` returns a `RecordPage` with the next cursor; the `RecordWindow` is a record-date range, optionally limited to records updated since the last sync).
+*   **Source-neutral records**: `ExternalAccount`, `ExternalCategory` and `ExternalRecord` (external id, account id, date, signed amount with currency, category, note, counterparty, state, transfer link id, `updatedAt` and the raw source payload).
+*   **Connector exceptions** tell the pipeline how to react: `ConnectorAuthException` (fix credentials), `ConnectorRateLimitedException` (retry after the given duration), `ConnectorNotReadyException` (source still preparing data) and `ConnectorTransientException` (retry later).
+*   **ConnectorRegistry**: Collects the connectors by type; a duplicate type fails the application start and an unknown type fails fast.
+*   Connectors are read-only towards the source and only fetch and translate data; persistence is done by the import pipeline. An ArchUnit rule forbids connectors to depend on repositories.
+
 **Key Technologies:**
 
 * Spring Boot: Provides the core framework for building back-end services.
