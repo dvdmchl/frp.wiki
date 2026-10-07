@@ -191,7 +191,9 @@ Represents a financial transaction grouping multiple journal entries.
 | `id` | Long | Primary key | |
 | `reference` | String | External ref | |
 | `description` | String | Description | |
-| `fx_rate` | BigDecimal | Exchange rate | |
+| `fx_rate` | BigDecimal | Exchange rate to the base currency (8 decimals) | |
+| `source_connection_id` | Long | FK to `acc_connection` the transaction was imported from; NULL when entered in FRP | |
+| `source_external_id` | String | Id of the imported record in the source | |
 
 **Relationships:**
 - One-to-Many with `AccJournalEntity` (Cascade ALL)
