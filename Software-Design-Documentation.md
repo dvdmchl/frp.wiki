@@ -118,6 +118,15 @@ All endpoints live under `/api/accounting` and work in the tenant of the signed-
 *   `GET /connections/{id}/records?status=ERROR&status=CONFLICT&status=NEW` lists staged records (records waiting for a mapping are `NEW`). Actions on one record hold the sync lock of the connection: `POST .../records/{recordId}/retry` (an `ERROR` record, posts the pending records of the connection again), `.../ignore` (a `NEW` or `ERROR` record becomes `SKIPPED` until it changes in the source) and `.../resolve` with `KEEP_FRP` or `USE_SOURCE` for a `CONFLICT` record and the other leg of its transfer. `KEEP_FRP` takes the transaction as it is now as the posted state (a transaction deleted in FRP leaves the record `SKIPPED`; for a record deleted in the source the transaction is kept and unlinked). `USE_SOURCE` overwrites, recreates or deletes the transaction right away.
 *   Connector errors map to HTTP statuses in `RestExceptionHandler`: rejected credentials `422`, rate limited `429` with `Retry-After`, other source failures `502`, unknown connector type `400`.
 
+**Connections UI:**
+
+The Accounting module has a **Connections** page (`/modules/<accounting>/connections`, linked from the account tree) built on the REST API above:
+
+*   **List**: name, source, state (active, disabled, no credentials, credentials rejected), last successful and next sync, with edit, enable/disable, test, sync now and delete.
+*   **Add/edit form**: source picked from `GET /connectors`; its credential fields are rendered from `credentialFields` (secret ones as password inputs). Stored credentials are never shown; when editing, filled fields replace them through `PUT /credentials`. The form also sets the name, `syncIntervalMinutes` and the initial import start date, stored in `syncSettings` under `importStartDate` (`yyyy-MM-dd`) for the connector to read.
+*   **Connection detail** (`connections/{id}`) with tabs: *Records to review* (`ERROR`, `CONFLICT` and `NEW` records with retry, ignore and keep FRP / use source), *Mapping* (external accounts and categories with an account picker limited to postable accounts of the matching types, ignore toggle, refresh from the source, create missing accounts under a chosen node, fallback expense and revenue accounts) and *Sync history* (runs with counts and errors), plus a *Sync now* button.
+*   Transactions imported from a connection carry an "Imported from <connection>" badge in the account transaction list.
+
 **Key Technologies:**
 
 * Spring Boot: Provides the core framework for building back-end services.
