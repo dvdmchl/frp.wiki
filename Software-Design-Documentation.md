@@ -56,6 +56,8 @@ To maintain modularity while handling multi-tenant schema operations (creation, 
 
 **Accounting Import Connectors:**
 
+The import of accounting data from external sources is one pipeline per connection: the connector fetches the source data, the records land in a staging table (idempotent upsert by external id), external accounts and categories are mapped to FRP accounts, the mapped records are posted as balanced transactions, and all of it runs on a schedule or on demand with a run history. The sections below follow that order; configuration is in the [Administrator Manual](https://github.com/dvdmchl/frp/wiki/Administrator-Manual#accounting-import-connectors), usage in the [User Manual](https://github.com/dvdmchl/frp/wiki/User-Manual#importing-accounting-data-from-budgetbakers-wallet) and the tables in the [Data Model](https://github.com/dvdmchl/frp/wiki/Data-Model#import-connectors).
+
 External sources of accounting data (BudgetBakers Wallet first, banks later) plug into the Accounting module through a generic connector SPI in `module/accounting/connector`, so a new source needs no change in the import pipeline:
 
 *   **AccountingConnector**: A Spring bean per source with a stable `type()` code (e.g. `WALLET`). It declares the `credentialFields()` a connection needs, can `testConnection`, and fetches accounts, categories and pages of records (`fetchRecords(window, cursor)` returns a `RecordPage` with the next cursor; the `RecordWindow` is a record-date range, optionally limited to records updated since the last sync).
@@ -137,6 +139,30 @@ The Accounting module has a **Connections** page (`/modules/<accounting>/connect
 *   **Add/edit form**: source picked from `GET /connectors`; its credential fields are rendered from `credentialFields` (secret ones as password inputs). Stored credentials are never shown; when editing, filled fields replace them through `PUT /credentials`. The form also sets the name, `syncIntervalMinutes` and the initial import start date, stored in `syncSettings` under `importStartDate` (`yyyy-MM-dd`) for the connector to read.
 *   **Connection detail** (`connections/{id}`) with tabs: *Records to review* (`ERROR`, `CONFLICT` and `NEW` records with retry, ignore and keep FRP / use source), *Mapping* (external accounts and categories with an account picker limited to postable accounts of the matching types, ignore toggle, refresh from the source, create missing accounts under a chosen node, fallback expense and revenue accounts) and *Sync history* (runs with counts and errors), plus a *Sync now* button.
 *   Transactions imported from a connection carry an "Imported from <connection>" badge in the account transaction list.
+
+**Connection Credentials:**
+
+`ConnectionService` keeps the credentials of a connection (`acc_connection.credentials`) encrypted at rest by `ConnectorCredentialCipher`:
+
+*   **AES-GCM**: The credential values (a JSON map) are encrypted with a random 12-byte nonce and a 128-bit tag; the column holds Base64 of the nonce followed by the ciphertext. The key is `frp.connector.encryption-key` (Base64, 16, 24 or 32 bytes).
+*   **Key versions**: Every ciphertext is stored with the version of the key that encrypted it (`credentials_key_version`). New credentials are always encrypted with the current key (`frp.connector.encryption-key-version`); retired keys stay in `frp.connector.previous-encryption-keys.<version>` so older credentials can still be decrypted. Credentials are re-encrypted with the current key only when they are set again (see the [key rotation](https://github.com/dvdmchl/frp/wiki/Administrator-Manual#rotating-the-encryption-key)).
+*   Without a configured key the application starts, but storing credentials fails; a ciphertext whose key version is not configured cannot be decrypted, so the sync of that connection fails.
+*   Credentials are write-only in the API, never logged (request DTOs hide them in `toString()`), and error messages never contain them. Credential changes and connection deletions go to the audit log.
+
+**Tenant Handling:**
+
+All connector tables (`acc_connection`, `acc_import_record`, `acc_external_mapping`, `acc_sync_run`) live in the tenant schemas, created by the accounting module migrations, so every tenant has its own connections. REST calls work in the tenant of the signed-in user. The scheduler has no request, so it iterates the tenant schemas from `FrpTenantRegistry` and sets the tenant context for each one; a manual sync runs on the `frpExecutor`, whose `MultitenancyTaskDecorator` carries the tenant and the user to the worker thread. The advisory sync lock is keyed by schema and connection, so connections of different tenants never block each other.
+
+**Adding a New Connector:**
+
+A new source (e.g. a bank via PSD2 or a bank statement file) needs only a new connector; staging, mapping, posting, scheduling, the REST API and the UI work with it unchanged:
+
+1.  Create a package under `module/accounting/connector/<source>` with a Spring `@Component` implementing `AccountingConnector`. Choose a stable `type()` code (it is stored in `acc_connection.connector_type` and must never change) and declare the `credentialFields()` (`CredentialField.secret(...)` for secrets, `CredentialField.plain(...)` otherwise).
+2.  Implement `testConnection`, `fetchAccounts`, `fetchCategories` (an empty list when the source has none) and `fetchRecords`. Return records of the requested `RecordWindow` (both record-date bounds, and only records changed since `updatedSince()` when present) in pages with an opaque `nextCursor` (`null` on the last page). Use a stable external id per record, negative amounts for outgoing money, `baseAmount` when the source converts to its base currency, and the same `transferLinkId` on both legs of a transfer between own accounts. Override `dataRevision` when the source can tell cheaply that nothing changed.
+3.  Translate source failures into `ConnectorAuthException`, `ConnectorRateLimitedException`, `ConnectorNotReadyException` or `ConnectorTransientException`; never put credentials into messages. The window (sync window, import start date) and the paging state are handled by the pipeline.
+4.  Put source settings (base URL, timeouts) into a `@ConfigurationProperties` class under `frp.connector.<source>` and document them in the Administrator Manual.
+5.  Do not use repositories (ArchUnit enforces it) and do not store anything: the pipeline persists the data. Test the connector against recorded responses of the source (see `WalletConnectorTest` and its JSON fixtures in `src/test/resources/wallet`); `FakeAccountingConnector` serves pipeline tests.
+6.  In the frontend add the translations `connection.connectorTypes.<TYPE>` and `connection.credentialFields.<field>` (en and cs); the form is rendered from `GET /connectors`.
 
 **Key Technologies:**
 

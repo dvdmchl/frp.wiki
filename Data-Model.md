@@ -232,6 +232,79 @@ Represents a hierarchical structure for accounts (e.g., for reporting).
 | `is_placeholder` | Boolean | Grouping node flag |
 | `order_index` | Integer | Sorting order |
 
+##### Import Connectors
+
+Tables of the import from external sources (see *Accounting Import Connectors* in the [Software Design Documentation](https://github.com/dvdmchl/frp/wiki/Software-Design-Documentation)). All of them are in the tenant schema; deleting a connection deletes its staged records, mappings and runs, while its transactions stay with `source_connection_id` set to NULL.
+
+###### AccConnectionEntity (`acc_connection`)
+A connection of the tenant to an external source. Auditable.
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `connector_type` | String | Type of the connector (e.g. `WALLET`) | Not Null |
+| `name` | String | Name of the connection | Unique, Not Null |
+| `enabled` | Boolean | A disabled connection does not synchronize | |
+| `credentials` | String | AES-GCM encrypted credentials (Base64 of nonce and ciphertext); NULL when not set | |
+| `credentials_key_version` | Integer | Version of the key that encrypted the credentials | NULL exactly when `credentials` is NULL |
+| `credentials_rejected` | Boolean | The source rejected the credentials; pauses the schedule | |
+| `sync_settings` | JSONB | Connection settings, e.g. `importStartDate` (`yyyy-MM-dd`) | |
+| `sync_interval_minutes` | Integer | Interval of the scheduled sync (default 360) | `> 0` |
+| `next_sync_at` | Timestamp | When the scheduled sync is due | |
+| `last_successful_sync_at` | Timestamp | End of the last successful sync | |
+| `sync_state` | JSONB | Progress of the current run (window, cursor) and data revision of the source | |
+| `fallback_expense_account_id` | Long | FK to AccAccount for outgoing records without a mapped category | |
+| `fallback_revenue_account_id` | Long | FK to AccAccount for incoming records without a mapped category | |
+
+###### AccImportRecordEntity (`acc_import_record`)
+Staging of a record fetched from the source.
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `connection_id` | Long | FK to AccConnection | Not Null |
+| `external_id` | String | Id of the record in the source | Unique per connection |
+| `external_account_id` / `external_category_id` | String | Account and category in the source | account Not Null |
+| `record_date` | LocalDate | Date of the record | Not Null |
+| `amount`, `currency_code` | BigDecimal, String | Signed amount (negative = outgoing) and its currency | Not Null |
+| `base_amount`, `base_currency_code` | BigDecimal, String | Amount converted by the source to its base currency | |
+| `note`, `counterparty` | String | Texts of the record | |
+| `source_state` | String | State in the source (booked, pending, deleted) | Not Null |
+| `transfer_link_id` | String | Common id of both legs of a transfer between own accounts | |
+| `source_updated_at` | Timestamp | Last change in the source | |
+| `payload_hash`, `raw_payload` | String, JSONB | SHA-256 of the normalized content and the raw source data | |
+| `status` | String | `NEW`, `POSTED`, `SKIPPED`, `ERROR`, `CONFLICT`, `DELETED` | Not Null |
+| `error_message` | String | Reason of an error | |
+| `transaction_id` | Long | FK to AccTransaction posted from the record | |
+| `posted_hash` | String | Fingerprint of the transaction as posted, detects changes in FRP | |
+| `first_seen_at`, `last_seen_at` | Timestamp | When the record was fetched first and last | Not Null |
+
+###### AccExternalMappingEntity (`acc_external_mapping`)
+Mapping of an external account or category to an accounting account.
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `connection_id` | Long | FK to AccConnection | Not Null |
+| `kind` | String | `ACCOUNT` or `CATEGORY` | Not Null |
+| `external_id`, `external_name` | String | Id and name in the source | Unique `(connection_id, kind, external_id)` |
+| `currency_code` | String | Currency of an external account | |
+| `account_id` | Long | FK to the mapped AccAccount; NULL when unmapped | |
+| `ignored` | Boolean | Records of this account or category are skipped | |
+
+###### AccSyncRunEntity (`acc_sync_run`)
+One synchronization of a connection; only the latest runs per connection are kept.
+
+| Field | Type | Description | Validation |
+|-------|------|-------------|------------|
+| `id` | Long | Primary key | |
+| `connection_id` | Long | FK to AccConnection | Not Null |
+| `trigger_type` | String | `SCHEDULED` or `MANUAL` | Not Null |
+| `status` | String | `RUNNING`, `SUCCESS`, `PARTIAL`, `FAILED` | Not Null |
+| `started_at`, `finished_at` | Timestamp | Start and end of the run | start Not Null |
+| `fetched_count`, `new_count`, `updated_count`, `deleted_count`, `posted_count`, `error_count` | Integer | Counts of the run | |
+| `error_message` | String | Error of a failed run | |
+
 *Note: Additional accounting entities may be added as the module develops.*
 
 ---
