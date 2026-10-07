@@ -133,11 +133,11 @@ All endpoints live under `/api/accounting` and work in the tenant of the signed-
 
 **Connections UI:**
 
-The Accounting module has a **Connections** page (`/modules/<accounting>/connections`, linked from the account tree) built on the REST API above:
+The Accounting module has a **Connections** page (`/modules/<accounting>/connections`, in the left navigation under *Modules > Accounting*) built on the REST API above:
 
-*   **List**: name, source, state (active, disabled, no credentials, credentials rejected), last successful and next sync, with edit, enable/disable, test, sync now and delete.
+*   **List**: name, source, state (active, disabled, no credentials, credentials rejected), last successful and next sync, with detail, edit, enable/disable, test, sync now and delete; the name links to the detail and after *Sync now* a link opens its sync history.
 *   **Add/edit form**: source picked from `GET /connectors`; its credential fields are rendered from `credentialFields` (secret ones as password inputs). Stored credentials are never shown; when editing, filled fields replace them through `PUT /credentials`. The form also sets the name, `syncIntervalMinutes` and the initial import start date, stored in `syncSettings` under `importStartDate` (`yyyy-MM-dd`) for the connector to read.
-*   **Connection detail** (`connections/{id}`) with tabs: *Records to review* (`ERROR`, `CONFLICT` and `NEW` records with retry, ignore and keep FRP / use source), *Mapping* (external accounts and categories with an account picker limited to postable accounts of the matching types, ignore toggle, refresh from the source, create missing accounts under a chosen node, fallback expense and revenue accounts) and *Sync history* (runs with counts and errors), plus a *Sync now* button.
+*   **Connection detail** (`connections/{id}`) with tabs: *Records to review* (`ERROR`, `CONFLICT` and `NEW` records with retry, ignore and keep FRP / use source), *Mapping* (external accounts and categories with an account picker limited to postable accounts of the matching types, ignore toggle, refresh from the source, create missing accounts under a chosen node, fallback expense and revenue accounts) and *Sync history* (runs with counts and errors; it reloads every few seconds while a run is running and then reloads the records), plus a *Sync now* button that switches to the sync history. `?tab=runs` opens the sync history directly.
 *   Transactions imported from a connection carry an "Imported from <connection>" badge in the account transaction list.
 
 **Connection Credentials:**
