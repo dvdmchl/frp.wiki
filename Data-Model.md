@@ -179,7 +179,7 @@ Represents financial accounts (e.g., Cash, Bank, Expense).
 | `description` | String | Description | |
 | `currency_id` | Long | FK to AccCurrency | Not Null |
 | `is_liquid` | Boolean | Liquidity flag | |
-| `account_type` | Enum | ASSET, LIABILITY, etc. | Not Null |
+| `account_type` | Enum | ASSET, LIABILITY, etc. | Not Null except for placeholder accounts, which have no type |
 
 ##### AccTransactionEntity (`acc_transaction`)
 Represents a financial transaction grouping multiple journal entries.
