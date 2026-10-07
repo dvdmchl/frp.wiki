@@ -34,7 +34,7 @@ Before records can be posted, FRP needs to know which of its accounts each Walle
 
 1. Click **Refresh from source** to load your Wallet accounts and categories (new ones appear here after every refresh, unmapped).
 2. For each **external account** pick an FRP asset or liability account (cash, current, saving, credit card, loan) in the same currency. For each **external category** pick an expense or revenue account.
-3. Or let FRP create them: choose a node of the account tree under **Create under** and click **Create missing accounts**. Every unmapped account or category gets a new FRP account with the same name and is mapped to it.
+3. Or let FRP create them: choose a node of the account tree under **Create under** and click **Create missing accounts**. Every unmapped account or category gets a new FRP account with the same name and is mapped to it. A currency of an external account that FRP does not have yet is added automatically.
 4. Tick **Ignore** for an account or category you do not want to import; its records are skipped.
 5. Optionally set fallback **Expense account** and **Revenue account** (e.g. "Uncategorized expense" and "Uncategorized income") for records whose category you do not map, and click **Save fallback accounts**.
 
