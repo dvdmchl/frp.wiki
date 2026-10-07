@@ -95,6 +95,17 @@ Before a staged record can be posted, its external account and category have to 
 *   **Changes in the source**: A changed record (back to `NEW`) rewrites the journals of its transaction; a record deleted in the source deletes it, and the other leg of a deleted transfer goes back to `NEW`.
 *   **Changes in FRP**: When a record is posted, a fingerprint of its transaction (reference, description, rate, journals) is stored in `posted_hash`. A transaction edited or deleted in FRP since then is never overwritten, deleted or recreated; the record becomes `CONFLICT` for the user to resolve.
 
+**Scheduled and Manual Synchronization:**
+
+`SyncService.sync(connectionId, trigger)` runs the whole pipeline (fetch into the staging, then posting) and records it in the run history:
+
+*   **Run history**: Per-tenant table `acc_sync_run`, one row per run with the trigger (`SCHEDULED`, `MANUAL`), start and end, status, counts (fetched, new, updated, deleted, posted, errors) and the error message. Statuses: `RUNNING`, `SUCCESS`, `PARTIAL` (records fetched, but some could not be posted: errors or conflicts), `FAILED`. A run is committed as `RUNNING` when it starts; a run still `RUNNING` when the next one of the connection starts was cut off by an application stop and becomes `FAILED`. Only the last `frp.connector.sync-runs-kept` (default 50) runs per connection are kept.
+*   **One run per connection**: The run holds the advisory sync lock of the connection for fetching and posting; a run that cannot get it fails immediately and is not recorded. The work itself commits in its own transactions (pages, records, run rows).
+*   **Schedule**: Every connection has `sync_interval_minutes` (default 360 = 6 h) and `next_sync_at`. `SyncScheduler` looks for due connections every `frp.connector.sync-check-interval` (default `PT5M`): it iterates the tenant schemas from `FrpTenantRegistry`, sets the tenant context and synchronizes the enabled connections with credentials whose `next_sync_at` is empty or past. After a run `next_sync_at` is the end of the run plus the interval. `frp.connector.scheduled-sync-enabled=false` switches the scheduler off (manual runs still work).
+*   **Connector errors**: Rate limited sources are retried after their `Retry-After`; a source that is not ready yet after `frp.connector.sync-not-ready-retry` (default `PT30M`); rejected credentials set `credentials_rejected` on the connection, which pauses the schedule until new credentials are set. Other errors wait for the regular interval; a failed sync resumes with the next page (see Import Staging).
+*   **Sync now**: `ManualSyncService.syncNow(connectionId)` fails right away for a missing or disabled connection, otherwise runs the sync on the `frpExecutor` (with `MultitenancyTaskDecorator`) in the tenant and as the user of the caller and returns a future of the finished run.
+*   All times come from the injected `Clock`.
+
 **Key Technologies:**
 
 * Spring Boot: Provides the core framework for building back-end services.
