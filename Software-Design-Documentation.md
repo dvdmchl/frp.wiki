@@ -144,7 +144,7 @@ The Accounting module has a **Connections** page (`/modules/<accounting>/connect
 
 `ConnectionService` keeps the credentials of a connection (`acc_connection.credentials`) encrypted at rest by `ConnectorCredentialCipher`:
 
-*   **AES-GCM**: The credential values (a JSON map) are encrypted with a random 12-byte nonce and a 128-bit tag; the column holds Base64 of the nonce followed by the ciphertext. The key is `frp.connector.encryption-key` (Base64, 16, 24 or 32 bytes).
+*   **AES-GCM**: The credential values (a JSON map) are encrypted with a random 12-byte nonce and a 128-bit tag; the column holds Base64 of the nonce followed by the ciphertext. The key comes from `frp.connector.encryption-key`: a Base64 encoded AES key of 16, 24 or 32 bytes is used as is, any other text is hashed with SHA-256 into a 256-bit key.
 *   **Key versions**: Every ciphertext is stored with the version of the key that encrypted it (`credentials_key_version`). New credentials are always encrypted with the current key (`frp.connector.encryption-key-version`); retired keys stay in `frp.connector.previous-encryption-keys.<version>` so older credentials can still be decrypted. Credentials are re-encrypted with the current key only when they are set again (see the [key rotation](https://github.com/dvdmchl/frp/wiki/Administrator-Manual#rotating-the-encryption-key)).
 *   Without a configured key the application starts, but storing credentials fails; a ciphertext whose key version is not configured cannot be decrypted, so the sync of that connection fails.
 *   Credentials are write-only in the API, never logged (request DTOs hide them in `toString()`), and error messages never contain them. Credential changes and connection deletions go to the audit log.

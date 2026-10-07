@@ -18,7 +18,7 @@ All settings are Spring properties of the backend. Set them in `application.prop
 
 | Property | Environment variable | Default | Description |
 |----------|----------------------|---------|-------------|
-| `frp.connector.encryption-key` | `FRP_CONNECTOR_ENCRYPTION_KEY` | *(none)* | Base64 encoded AES key (16, 24 or 32 bytes; 32 recommended) encrypting the credentials of connections. Required for creating connections. Never commit it. |
+| `frp.connector.encryption-key` | `FRP_CONNECTOR_ENCRYPTION_KEY` | *(none)* | Secret encrypting the credentials of connections: any text (a 256-bit AES key is derived from it with SHA-256) or a Base64 encoded AES key of 16, 24 or 32 bytes, which is used as is. Required for creating connections. Never commit it. |
 | `frp.connector.encryption-key-version` | `FRP_CONNECTOR_ENCRYPTION_KEY_VERSION` | `1` | Version of the current key, stored with every encrypted credential. Increase it when rotating the key. |
 | `frp.connector.previous-encryption-keys.<version>` | `FRP_CONNECTOR_PREVIOUSENCRYPTIONKEYS_<version>` | *(none)* | Retired keys by version, so credentials encrypted before a rotation can still be read. |
 | `frp.connector.scheduled-sync-enabled` | `FRP_CONNECTOR_SCHEDULED_SYNC_ENABLED` | `true` | Switches the scheduled synchronization on or off. Manual *Sync now* works either way. |
@@ -33,11 +33,7 @@ Synchronizations run on the shared `frpExecutor` thread pool (`frp.executor.core
 
 ### Setting up the encryption key
 
-Generate a random 32-byte key and pass it to the backend, e.g.:
-
-```bash
-openssl rand -base64 32
-```
+The key can be any text, like `JWT_SECRET_KEY`, e.g. a long random passphrase from a password manager. The backend derives a 256-bit AES key from it with SHA-256, so a long, random value matters: a short or guessable text weakens the encryption. A value that is valid Base64 of exactly 16, 24 or 32 bytes is used directly as the AES key, so keys generated that way before keep working. Pass the key to the backend:
 
 ```yaml
 # docker-compose.yml, service backend
@@ -45,7 +41,7 @@ environment:
   FRP_CONNECTOR_ENCRYPTION_KEY: ${FRP_CONNECTOR_ENCRYPTION_KEY}
 ```
 
-Keep a copy of the key in a safe place (password manager). Without it the stored credentials cannot be decrypted and every connection needs its credentials entered again. An invalid key (not Base64 or a wrong length) stops the application at startup. Without any key the application starts, but creating a connection or setting credentials fails.
+Keep a copy of the key in a safe place (password manager). Without it the stored credentials cannot be decrypted and every connection needs its credentials entered again. Changing the text of the key, even slightly, is the same as a new key: use the rotation below instead. A blank retired key stops the application at startup. Without any key the application starts, but creating a connection or setting credentials fails.
 
 ### Rotating the encryption key
 
