@@ -70,7 +70,7 @@ External sources of accounting data (BudgetBakers Wallet first, banks later) plu
 
 *   **Idempotent upsert**: One row per `(connection_id, external_id)` with the normalized record fields, the raw payload (JSONB) and a SHA-256 `payload_hash` of the content. Unchanged records only get a new `last_seen_at` (status and version stay); new and changed records become `NEW` (records deleted in the source `DELETED`), so posting picks them up again. Statuses: `NEW`, `POSTED`, `SKIPPED`, `ERROR`, `CONFLICT`, `DELETED`.
 *   **Window and resume**: A sync fetches record dates from `frp.connector.sync-window-days` (default 90) days ago until today. Each page is committed in its own transaction together with the run (start, window, connector cursor) in `acc_connection.sync_state`; a sync that fails between pages resumes with the next page of the same run instead of starting over.
-*   **Deletions**: Sources such as Wallet do not report deletions, so after the last page every record of the window that the run did not fetch is marked `DELETED`. A record that reappears goes back to `NEW`.
+*   **Deletions**: Sources such as Wallet do not report deletions, so after the last page every record of the window that the run did not fetch is marked `DELETED`, also as its source state. A record that reappears goes back to `NEW`.
 *   **One sync per connection**: The sync holds a PostgreSQL advisory lock per schema and connection for its whole duration; a second sync of the same connection fails immediately. An advisory lock is used instead of a row lock so the page transactions can still write the progress into the connection row.
 *   Deleting a connection deletes its staged records.
 
@@ -105,6 +105,18 @@ Before a staged record can be posted, its external account and category have to 
 *   **Connector errors**: Rate limited sources are retried after their `Retry-After`; a source that is not ready yet after `frp.connector.sync-not-ready-retry` (default `PT30M`); rejected credentials set `credentials_rejected` on the connection, which pauses the schedule until new credentials are set. Other errors wait for the regular interval; a failed sync resumes with the next page (see Import Staging).
 *   **Sync now**: `ManualSyncService.syncNow(connectionId)` fails right away for a missing or disabled connection, otherwise runs the sync on the `frpExecutor` (with `MultitenancyTaskDecorator`) in the tenant and as the user of the caller and returns a future of the finished run.
 *   All times come from the injected `Clock`.
+
+**Connection REST API:**
+
+All endpoints live under `/api/accounting` and work in the tenant of the signed-in user:
+
+*   `GET /connectors`: connector types with their credential fields (`name`, `secret`).
+*   `GET|POST /connections`, `GET|PUT|DELETE /connections/{id}`: connections (name, sync settings, `syncIntervalMinutes`). Credentials are write-only: `POST /connections` and `PUT /connections/{id}/credentials` verify them against the source before storing; responses only carry `credentialsSet` and `credentialsRejected`.
+*   `PUT /connections/{id}/enabled`, `PUT /connections/{id}/fallback-accounts`, `POST /connections/{id}/test` (verifies the stored credentials, `204` when accepted).
+*   `GET /connections/{id}/mappings`, `PUT /connections/{id}/mappings/{mappingId}`, `POST .../mappings/refresh`, `POST .../mappings/create-missing-accounts` (`kind`, `parentNodeId`).
+*   `POST /connections/{id}/sync` starts a sync in the background (`202`); `GET /connections/{id}/runs` returns the run history, the latest first.
+*   `GET /connections/{id}/records?status=ERROR&status=CONFLICT&status=NEW` lists staged records (records waiting for a mapping are `NEW`). Actions on one record hold the sync lock of the connection: `POST .../records/{recordId}/retry` (an `ERROR` record, posts the pending records of the connection again), `.../ignore` (a `NEW` or `ERROR` record becomes `SKIPPED` until it changes in the source) and `.../resolve` with `KEEP_FRP` or `USE_SOURCE` for a `CONFLICT` record and the other leg of its transfer. `KEEP_FRP` takes the transaction as it is now as the posted state (a transaction deleted in FRP leaves the record `SKIPPED`; for a record deleted in the source the transaction is kept and unlinked). `USE_SOURCE` overwrites, recreates or deletes the transaction right away.
+*   Connector errors map to HTTP statuses in `RestExceptionHandler`: rejected credentials `422`, rate limited `429` with `Retry-After`, other source failures `502`, unknown connector type `400`.
 
 **Key Technologies:**
 
