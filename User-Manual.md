@@ -51,8 +51,10 @@ The **Records to review** tab lists the records that need your attention:
 | Status | Meaning | What to do |
 |--------|---------|------------|
 | *Waiting* | The account or category of the record is not mapped. | Map it in the **Mapping** tab (or set a fallback account); the record is posted with the next sync. Or click **Ignore**. |
-| *Error* | Posting failed, the reason is shown (e.g. a missing currency, a transfer whose amounts do not match). | Fix the cause and click **Retry**, or **Ignore** the record. |
+| *Error* | Posting failed, the reason is shown with the accounts of the record (e.g. a missing currency, a record with a zero amount, a transfer whose amounts do not match). | Fix the cause and click **Retry**, or **Ignore** the record. |
 | *Conflict* | The record changed in Wallet, but you also edited or deleted its transaction in FRP. FRP never overwrites your changes on its own. | **Keep FRP version** keeps the transaction as it is now; **Use source version** replaces it with the data from Wallet. |
+
+Click a record (or its reason) to see its details: the amounts, the account and category in Wallet and the FRP accounts they are mapped to, the other account of a transfer, the sync times and the raw data received from Wallet.
 
 An ignored record stays skipped until it changes in Wallet.
 
